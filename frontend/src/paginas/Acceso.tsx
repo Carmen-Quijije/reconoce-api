@@ -45,7 +45,7 @@ export default function Acceso() {
                 <p className="enlace-superior">¿Aún no tienes cuenta? <Link to="/registro">Crear una cuenta ↗</Link></p>
                 <form className="form-acceso" onSubmit={manejarEnvio}>
                     <span className="icono-bienvenida"><VolunteerActivismOutlinedIcon /></span>
-                    <h1>Qué bueno verte de nuevo</h1>
+                    <h1>Qué bueno verte</h1>
                     <p className="subtitulo">Ingresa y descubre lo bueno de tu comunidad.</p>
                     {error && <Alert severity="error" role="alert">{error}</Alert>}
                     <Campo titulo="Usuario o correo institucional" icono={<PersonOutlineIcon />} placeholder="Tu usuario o correo institucional" value={identificador} onChange={e => setIdentificador(e.target.value)} required autoComplete="username" />

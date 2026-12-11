@@ -24,6 +24,8 @@
     "@emotion/styled": "11.14.1",
     "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23",
     "express": "5.2.1",
     "nodemailer": "8.0.10",
     "pg": "^8.23.1",
