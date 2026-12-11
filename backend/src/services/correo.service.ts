@@ -1,36 +1,6 @@
 import nodemailer from 'nodemailer';
 import { validar } from './seguridad.service.js';
 
-export function correoConfigurado(): boolean {
-    return process.env.MAIL_PROVIDER === 'brevo'
-        ? Boolean(process.env.BREVO_API_KEY && process.env.MAIL_FROM_EMAIL)
-        : Boolean(process.env.SMTP_HOST);
-}
-
-// Envía por HTTPS para funcionar en Render Free sin puertos SMTP.
-async function enviarPorBrevo(to: string, subject: string, text: string) {
-    validar(process.env.BREVO_API_KEY && process.env.MAIL_FROM_EMAIL,
-        'Configura BREVO_API_KEY y MAIL_FROM_EMAIL para enviar los códigos.', 503);
-    try {
-        const respuesta = await fetch('https://api.brevo.com/v3/smtp/email', {
-            method: 'POST',
-            headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({
-                sender: { email: process.env.MAIL_FROM_EMAIL, name: process.env.MAIL_FROM_NAME || 'Reconoce' },
-                to: [{ email: to }], subject, textContent: text
-            }),
-            signal: AbortSignal.timeout(15000)
-        });
-        validar(respuesta.ok, respuesta.status === 401 || respuesta.status === 403
-            ? 'Brevo rechazó la configuración. Revisa la clave API y el remitente verificado.'
-            : respuesta.status === 429 ? 'Se alcanzó el límite de envío de correo. Inténtalo más tarde.'
-            : 'Brevo no pudo aceptar el correo. Revisa el estado de la cuenta y del remitente.', 503);
-    } catch (error) {
-        if (error instanceof Error && 'status' in error) throw error;
-        validar(false, 'No se pudo conectar con el servicio de correo. Inténtalo más tarde.', 503);
-    }
-}
-
 // Configura la conexión SMTP con las credenciales del servidor.
 export function crearTransporteCorreo() {
     const host = process.env.SMTP_HOST?.trim();
@@ -55,9 +25,6 @@ export function crearTransporteCorreo() {
 
 // Envía el mensaje y cierra la conexión SMTP al terminar.
 export async function enviarCorreo(to: string, subject: string, text: string) {
-    if (process.env.MAIL_PROVIDER === 'brevo') return enviarPorBrevo(to, subject, text);
-    validar(process.env.RENDER !== 'true' || process.env.MAIL_PROVIDER === 'smtp',
-        'Configura MAIL_PROVIDER=brevo para enviar correo desde Render gratuito.', 503);
     const transporte = crearTransporteCorreo();
     try {
         await transporte.sendMail({

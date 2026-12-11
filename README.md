@@ -46,9 +46,9 @@ La navegación se adapta a celulares con un menú lateral desplegable. Las fotog
 
 ## Datos y cuentas de ejemplo
 
-Sin `DATABASE_URL`, los datos se guardan en **SQLite**, usando `node:sqlite`, en `data/reconoce.sqlite`. Con `DATABASE_URL`, el backend utiliza **PostgreSQL en Neon**. Usuarios, fotos, reconocimientos, reacciones y sesiones persisten en la base seleccionada. La carpeta `data` y `.env` están excluidos de Git.
+Los datos se guardan en **SQLite**, usando `node:sqlite`. La base se crea automáticamente en `data/reconoce.sqlite`. Usuarios, fotos, reconocimientos, reacciones, sesiones y enlaces de recuperación persisten al reiniciar. La carpeta `data` y `.env` están excluidos de Git.
 
-SQLite permite ejecutar la entrega local sin instalar un servidor de base de datos. La conexión está en `backend/src/config/base.ts`, el esquema en `backend/src/config/db.ts` y las consultas parametrizadas en los repositorios. En Render se exige `DATABASE_URL` para evitar guardar información en archivos temporales.
+SQLite permite ejecutar la entrega local sin instalar un servidor de base de datos. La conexión está en `backend/src/config/db.ts` y las consultas parametrizadas están en los repositorios. No se requiere PostgreSQL para esta versión.
 
 Con `SEED_DEMO=true`, una base vacía recibe cuatro carreras, cuatro cuentas y dos reconocimientos:
 
@@ -67,7 +67,7 @@ El usuario debe tener de 8 a 20 caracteres. El correo debe terminar en `@tecnolo
 
 El registro requiere verificar el correo institucional antes de crear la cuenta. Solicita un código con `POST /api/auth/codigo-registro` enviando `{ correo }` y agrega `codigo` a los datos de `/auth/registrar`. El código vence en diez minutos, admite cinco intentos y se consume al registrar. Solo se acepta el dominio exacto `@tecnologicoliceocristiano.edu.ec`. El reenvío requiere esperar un minuto. El correo verificado no se modifica desde el perfil.
 
-Para correo real configura SMTP o Brevo según `.env.example`. `REGISTRO_LOCAL=true` permite probar el flujo sin enviar correo y muestra un código identificado como local; esta opción se ignora en producción. Sin proveedor ni modo local, el registro devuelve un error de configuración y no crea cuentas.
+Para correo real configura las variables SMTP del archivo `.env.example`. `REGISTRO_LOCAL=true` permite probar el flujo sin enviar correo y muestra un código identificado como local; esta opción se ignora en producción. Sin SMTP ni modo local, el registro devuelve un error de configuración y no crea cuentas.
 
 Los ejemplos de clase están en JSX; sus componentes se adaptan a TSX: `Layout` conserva `NavLink` y `Outlet` de `routers-outlets`; los formularios usan estado, eventos y controles MUI como `estados-mui`; las tarjetas usan props y callbacks como `props-estilos` y `Actividad`; el perfil compone avatar y datos como `intro`; `EsqueletoTarjetas` adapta el componente de `efectos` y se usa durante la carga del muro.
 
@@ -95,45 +95,6 @@ APP_URL=http://127.0.0.1:4000
 En este modo, la pantalla muestra un enlace identificado como prueba local. Vence en 20 minutos y solo puede utilizarse una vez. Restablecer la contraseña invalida todas las sesiones de la cuenta.
 
 Para enviar correos reales, configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM`, y cambia `RECUPERACION_LOCAL=false`. El envío utiliza Nodemailer. Con `NODE_ENV=production`, nunca se muestra el enlace local; sin SMTP configurado la API devuelve 503.
-
-## Render gratuito, Neon y Brevo
-
-`render.yaml` define un servicio Node Free que entrega frontend y API desde la raíz del repositorio. Construye con `npm ci --include=dev && npm run build` e inicia con `npm start`. En Render escucha en `0.0.0.0` y usa `PORT`. La recuperación usa `RENDER_EXTERNAL_URL` si no se configura `APP_URL`.
-
-### Neon
-
-Selecciona la rama destinada a Reconoce y copia su cadena PostgreSQL con pooling y TLS desde Connect. Guárdala en `DATABASE_URL` de `.env` y en las variables privadas de Render, nunca en Git.
-
-- `npm run verificar:neon`: comprueba la conexión sin modificar datos.
-- `npm run migrar:neon`: copia carreras, cuentas, reconocimientos y reacciones a Neon mediante una transacción. Se cancela si Neon ya contiene usuarios. Conserva SQLite y no copia sesiones ni códigos; después debes iniciar sesión de nuevo.
-- `npm run test:neon`: ejecuta la suite en un esquema temporal separado y lo elimina al terminar; no utiliza las tablas reales.
-
-### Brevo por HTTPS
-
-Crea una cuenta Free, verifica tu correo y completa el alta con información real. Agrega el remitente desde la configuración de remitentes y verifica el código recibido. Si Brevo exige autenticar el dominio institucional, consulta al administrador del tecnológico.
-
-En Settings → SMTP & API → API Keys, genera una clave para enviar correos transaccionales. Guárdala en `BREVO_API_KEY`, nunca en el código ni en el chat. Configura `MAIL_PROVIDER=brevo`, `MAIL_FROM_EMAIL` con el remitente verificado y `MAIL_FROM_NAME=Reconoce`. Mantén `REGISTRO_LOCAL=false` y `RECUPERACION_LOCAL=false`.
-
-El servicio usa `POST https://api.brevo.com/v3/smtp/email` y valida la respuesta antes de informar que envió el código. Así funciona sin los puertos SMTP bloqueados por Render Free.
-
-### Publicar
-
-Sube los cambios y `render.yaml` a GitHub. Dentro del proyecto Reconoce de Render, crea un Web Service Node con rama `main`, directorio raíz vacío y plan Free. Usa los comandos de `render.yaml` y configura estas variables en Environment:
-
-```dotenv
-NODE_ENV=production
-HOST=0.0.0.0
-DATABASE_URL=<cadena privada de Neon>
-MAIL_PROVIDER=brevo
-BREVO_API_KEY=<clave privada de Brevo>
-MAIL_FROM_EMAIL=<remitente verificado>
-MAIL_FROM_NAME=Reconoce
-SEED_DEMO=false
-REGISTRO_LOCAL=false
-RECUPERACION_LOCAL=false
-```
-
-No importes las variables de Storage, Better Auth o Realtime: este proyecto no las utiliza. Cuando el despliegue esté Live, comprueba `/api/carreras`, acceso con las cuentas migradas y el registro de una cuenta que reciba su código real. Render Free puede dormir por inactividad; los datos quedan en Neon. Revisa las cuotas vigentes de los planes Free de cada proveedor.
 
 ## API
 

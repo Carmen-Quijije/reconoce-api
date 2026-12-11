@@ -1,9 +1,14 @@
-import { crearBase } from './base.js';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { protegerContrasena } from '../services/seguridad.service.js';
-// Usa Neon cuando existe DATABASE_URL; en desarrollo conserva SQLite.
-const db = crearBase();
+
+// Abre la base SQLite y crea su carpeta si todavía no existe.
+const ruta = process.env.DB_PATH || './data/reconoce.sqlite';
+if (ruta !== ':memory:') mkdirSync(dirname(resolve(ruta)), { recursive: true });
+const db = new DatabaseSync(ruta);
 // Crea las tablas, relaciones e índices necesarios sin borrar datos existentes.
-const esquema = `
+db.exec(`
     PRAGMA foreign_keys = ON;
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS carrera (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE);
@@ -56,43 +61,39 @@ const esquema = `
     );
     CREATE INDEX IF NOT EXISTS reconocimientos_destinatario ON reconocimiento(destinatarioId);
     CREATE INDEX IF NOT EXISTS reconocimientos_autor ON reconocimiento(autorId);
-`;
-await db.exec(db.postgres ? esquema
-    .replace(/PRAGMA[^;]+;/g, '')
-    .replace(/INTEGER PRIMARY KEY AUTOINCREMENT/g, 'SERIAL PRIMARY KEY')
-    .replace(/COLLATE NOCASE/g, '')
-    .replace(/(expiraEn|enviadoEn) INTEGER/g, '$1 BIGINT') : esquema);
+`);
 // Registra las carreras disponibles sin duplicarlas.
-await db.prepare('INSERT INTO carrera (id, nombre) VALUES (?, ?) ON CONFLICT DO NOTHING').run(1, 'Desarrollo de Software');
-await db.prepare('INSERT INTO carrera (id, nombre) VALUES (?, ?) ON CONFLICT DO NOTHING').run(2, 'Administración');
-await db.prepare('INSERT INTO carrera (id, nombre) VALUES (?, ?) ON CONFLICT DO NOTHING').run(3, 'Acción Pastoral');
-await db.prepare('INSERT INTO carrera (id, nombre) VALUES (?, ?) ON CONFLICT DO NOTHING').run(4, 'Pedagogía');
+db.prepare('INSERT OR IGNORE INTO carrera (id, nombre) VALUES (?, ?)').run(1, 'Desarrollo de Software');
+db.prepare('INSERT OR IGNORE INTO carrera (id, nombre) VALUES (?, ?)').run(2, 'Administración');
+db.prepare('INSERT OR IGNORE INTO carrera (id, nombre) VALUES (?, ?)').run(3, 'Acción Pastoral');
+db.prepare('INSERT OR IGNORE INTO carrera (id, nombre) VALUES (?, ?)').run(4, 'Pedagogía');
+
 // Carga cuentas y publicaciones de ejemplo solo cuando se habilita expresamente.
 const datosDemo = process.env.SEED_DEMO === 'true' && process.env.NODE_ENV !== 'production';
-if (datosDemo && (await db.prepare('SELECT COUNT(*) AS total FROM usuario').get())!.total === 0) {
+if (datosDemo && db.prepare('SELECT COUNT(*) AS total FROM usuario').get()!.total === 0) {
     const insertar = db.prepare(`INSERT INTO usuario
         (nombre, usuario, correo, carreraId, rol, fotoUrl, contrasena, creadoEn) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
-    const personas: [
-        string,
-        string,
-        number,
-        string,
-        string | null,
-        string
-    ][] = [
+    const personas: [string, string, number, string, string | null, string][] = [
         ['Ana Martínez', 'ana.martinez', 1, 'usuario', 'ana', 'AnaDemo123!'],
         ['Pedro Ramírez', 'pedro.ramirez', 1, 'usuario', 'pedro', 'PedroDemo123!'],
         ['Lucía Torres', 'lucia.torres', 2, 'usuario', 'lucia', 'LuciaDemo123!'],
         ['Administración ISTLC', 'admin.tlc', 2, 'admin', null, 'AdminDemo123!']
     ];
-    await db.transaccion(async () => {
+    db.exec('BEGIN');
+    try {
         for (const [nombre, usuario, carreraId, rol, foto, contrasena] of personas) {
-            await insertar.run(nombre, usuario, `${usuario}@tecnologicoliceocristiano.edu.ec`, carreraId, rol, foto ? `/imagenes/${foto}.svg` : null, protegerContrasena(contrasena), '2026-08-01T12:00:00.000Z');
+            insertar.run(nombre, usuario, `${usuario}@tecnologicoliceocristiano.edu.ec`, carreraId, rol,
+                foto ? `/imagenes/${foto}.svg` : null, protegerContrasena(contrasena), '2026-08-01T12:00:00.000Z');
         }
         const reconocimiento = db.prepare(`INSERT INTO reconocimiento
             (autorId, destinatarioId, mensaje, cualidad, creadoEn) VALUES (?, ?, ?, ?, ?)`);
-        await reconocimiento.run(3, 2, 'Quiero reconocer a Pedrito por ser el más amable del tecnológico. Siempre nos recibe con una sonrisa y está dispuesto a ayudar. ¡Gracias por ser así!', 'Amabilidad', '2026-12-10T14:00:00.000Z');
-        await reconocimiento.run(3, 1, 'Reconozco a Ana por compartir sus apuntes y explicarnos con tanta paciencia. ¡Contigo aprender se siente más fácil!', 'Generosidad', '2026-12-09T18:00:00.000Z');
-    });
+        reconocimiento.run(3, 2, 'Quiero reconocer a Pedrito por ser el más amable del tecnológico. Siempre nos recibe con una sonrisa y está dispuesto a ayudar. ¡Gracias por ser así!', 'Amabilidad', '2026-12-10T14:00:00.000Z');
+        reconocimiento.run(3, 1, 'Reconozco a Ana por compartir sus apuntes y explicarnos con tanta paciencia. ¡Contigo aprender se siente más fácil!', 'Generosidad', '2026-12-09T18:00:00.000Z');
+        db.exec('COMMIT');
+    } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+    }
 }
+
 export default db;
