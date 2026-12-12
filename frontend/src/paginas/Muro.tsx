@@ -102,7 +102,7 @@ export default function Muro() {
                         <div className="pie-publicar">
                             <span><PeopleOutlineIcon /> Visible para la comunidad</span>
                             <TextField select size="small" value={cualidad} onChange={e => setCualidad(e.target.value)} slotProps={{ htmlInput: { 'aria-label': 'Cualidad a reconocer' } }} aria-label="Cualidad a reconocer" className="selector-cualidad">
-                                {['Amabilidad', 'Compañerismo', 'Generosidad', 'Compromiso'].map(valor => <MenuItem key={valor} value={valor}>{valor}</MenuItem>)}
+                                {['Amabilidad', 'Compañerismo', 'Generosidad', 'Compromiso', 'Ética'].map(valor => <MenuItem key={valor} value={valor}>{valor}</MenuItem>)}
                             </TextField>
                             <Button type="submit" variant="contained" endIcon={<AutoAwesomeOutlinedIcon />} disabled={enviando || cargando}>{enviando ? 'Publicando...' : 'Publicar reconocimiento'}</Button>
                         </div>

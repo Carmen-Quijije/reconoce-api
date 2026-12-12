@@ -116,7 +116,7 @@ export default function TarjetaReconocimiento({ item, carreras, perfil = false, 
                         {error && <Alert severity="error">{error}</Alert>}
                         <TextField label="Tu reconocimiento" multiline minRows={4} fullWidth required value={mensaje} onChange={e => setMensaje(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} sx={{ mt: 2 }} helperText={mensaje.length + ' / 500'} />
                         <TextField select label="Cualidad" fullWidth value={cualidad} onChange={e => setCualidad(e.target.value)} sx={{ mt: 2 }}>
-                            {['Amabilidad', 'Compañerismo', 'Generosidad', 'Compromiso'].map(valor => <MenuItem key={valor} value={valor}>{valor}</MenuItem>)}
+                            {['Amabilidad', 'Compañerismo', 'Generosidad', 'Compromiso', 'Ética'].map(valor => <MenuItem key={valor} value={valor}>{valor}</MenuItem>)}
                         </TextField>
                     </DialogContent>
                     <DialogActions><Button onClick={() => setEditar(false)} disabled={ocupado}>Cancelar</Button><Button type="submit" variant="contained" disabled={ocupado}>Guardar cambios</Button></DialogActions>
